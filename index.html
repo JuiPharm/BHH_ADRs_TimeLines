@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADR Timeline Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Drug Exposure & ADR Timeline</h1>
+      <p class="subtitle">ต้นแบบสำหรับสร้าง timeline การได้รับยาและเหตุการณ์ไม่พึงประสงค์</p>
+    </div>
+    <div class="actions">
+      <button id="btnLoad" class="btn ghost">เปิดไฟล์เดิม</button>
+      <button id="btnSave" class="btn ghost">เซฟงาน</button>
+      <button id="btnReset" class="btn danger">ล้างหน้าจอ</button>
+      <button id="btnPdf" class="btn primary">ดาวน์โหลด PDF</button>
+      <input id="fileInput" type="file" accept="application/json" hidden />
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card">
+      <div class="section-head">
+        <h2>ข้อมูลผู้ป่วย</h2>
+      </div>
+      <div class="grid form-grid">
+        <label><span>HN</span><input id="patientHn" type="text" /></label>
+        <label><span>ชื่อ-สกุล</span><input id="patientName" type="text" /></label>
+        <label><span>อายุ</span><input id="patientAge" type="number" min="0" /></label>
+        <label><span>เพศ</span>
+          <select id="patientSex">
+            <option value="">เลือก</option>
+            <option>ชาย</option>
+            <option>หญิง</option>
+            <option>อื่น ๆ</option>
+          </select>
+        </label>
+        <label><span>Ward / Clinic</span><input id="patientWard" type="text" /></label>
+        <label><span>วัน Admit / Visit</span><input id="patientVisitDate" type="date" /></label>
+        <label class="span-2"><span>Diagnosis</span><input id="patientDx" type="text" /></label>
+        <label class="span-2"><span>Allergy history</span><input id="patientAllergy" type="text" /></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>ประวัติการใช้ยา</h2>
+        <button id="addDrugRow" class="btn secondary">+ เพิ่มยา</button>
+      </div>
+      <div class="table-wrap">
+        <table id="drugTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Drug / Product</th>
+              <th>Indication</th>
+              <th>Dose / Route / Freq</th>
+              <th>Start</th>
+              <th>Stop</th>
+              <th>Suspected</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>เหตุการณ์ ADR / Clinical Event</h2>
+        <button id="addAdrRow" class="btn secondary">+ เพิ่มเหตุการณ์</button>
+      </div>
+      <div class="table-wrap">
+        <table id="adrTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Date</th>
+              <th>Time</th>
+              <th>Event / Symptom</th>
+              <th>Severity</th>
+              <th>Action taken</th>
+              <th>Outcome</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card two-col">
+      <div>
+        <div class="section-head">
+          <h2>Naranjo Algorithm</h2>
+        </div>
+        <div id="naranjoQuestions" class="naranjo-list"></div>
+        <div class="score-box">
+          <div>คะแนนรวม: <strong id="naranjoScore">0</strong></div>
+          <div>ผลประเมิน: <strong id="naranjoResult">Doubtful</strong></div>
+        </div>
+      </div>
+      <div>
+        <div class="section-head">
+          <h2>Pharmacist Note</h2>
+        </div>
+        <label><span>Assessment</span><textarea id="assessment" rows="6"></textarea></label>
+        <label><span>Recommendation / Plan</span><textarea id="plan" rows="6"></textarea></label>
+        <label><span>ผู้บันทึก</span><input id="preparedBy" type="text" /></label>
+      </div>
+    </section>
+
+    <section id="printArea" class="card print-card">
+      <div class="section-head">
+        <h2>Timeline Preview</h2>
+      </div>
+      <div class="print-sheet">
+        <div class="print-head">
+          <div>
+            <h3>Drug Exposure & ADR Timeline</h3>
+            <p>สรุปลำดับเหตุการณ์การได้รับยาและอาการไม่พึงประสงค์สำหรับใช้ทบทวนทางคลินิกและพิมพ์ A4</p>
+          </div>
+          <div class="print-stamp">
+            <div class="label">Document type</div>
+            <strong>A4 Clinical Summary</strong>
+          </div>
+        </div>
+        <div id="timelineMeta" class="timeline-meta"></div>
+        <div class="timeline-legend">
+          <span class="legend-chip"><span class="legend-dot suspected"></span> Suspected drug</span>
+          <span class="legend-chip"><span class="legend-dot concomitant"></span> Concomitant drug</span>
+          <span class="legend-chip"><span class="legend-dot adr"></span> ADR / Clinical event</span>
+        </div>
+        <div id="timelineBody" class="timeline-body"></div>
+        <div class="timeline-summary">
+          <div class="summary-box">
+            <h4>Assessment</h4>
+            <p id="assessmentPreview" class="empty-note">-</p>
+          </div>
+          <div class="summary-box">
+            <h4>Recommendation / Plan</h4>
+            <p id="planPreview" class="empty-note">-</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <template id="drugRowTemplate">
+    <tr>
+      <td class="row-no"></td>
+      <td><input data-field="name" type="text" placeholder="ชื่อยา" /></td>
+      <td><input data-field="indication" type="text" placeholder="ข้อบ่งใช้" /></td>
+      <td><input data-field="dose" type="text" placeholder="เช่น 1 tab po bid" /></td>
+      <td><input data-field="start" type="date" /></td>
+      <td><input data-field="stop" type="date" /></td>
+      <td class="checkbox-cell"><input data-field="suspected" type="checkbox" /></td>
+      <td><button class="icon-btn remove-row" type="button">ลบ</button></td>
+    </tr>
+  </template>
+
+  <template id="adrRowTemplate">
+    <tr>
+      <td class="row-no"></td>
+      <td><input data-field="date" type="date" /></td>
+      <td><input data-field="time" type="time" /></td>
+      <td><input data-field="event" type="text" placeholder="อาการ / เหตุการณ์" /></td>
+      <td>
+        <select data-field="severity">
+          <option value="">เลือก</option>
+          <option>Mild</option>
+          <option>Moderate</option>
+          <option>Severe</option>
+          <option>Life-threatening</option>
+        </select>
+      </td>
+      <td><input data-field="action" type="text" placeholder="หยุดยา/รักษา/ส่งต่อ" /></td>
+      <td><input data-field="outcome" type="text" placeholder="Recovered/Recovering" /></td>
+      <td><button class="icon-btn remove-row" type="button">ลบ</button></td>
+    </tr>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
